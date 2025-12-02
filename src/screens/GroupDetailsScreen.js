@@ -7,11 +7,14 @@ import ScreenWrapper from '../components/ScreenWrapper';
 import { exportGroupExpenses } from '../services/ExportService';
 import { getGroupMembers } from '../services/GroupService';
 
+import MembersListModal from '../components/MembersListModal';
+
 export default function GroupDetailsScreen({ route, navigation }) {
     const { groupId, groupName } = route.params;
     const [expenses, setExpenses] = useState([]);
     const [members, setMembers] = useState([]);
     const [menuVisible, setMenuVisible] = useState(false);
+    const [membersModalVisible, setMembersModalVisible] = useState(false);
     const isFocused = useIsFocused();
     const { colors } = useTheme();
 
@@ -110,6 +113,8 @@ export default function GroupDetailsScreen({ route, navigation }) {
         setMenuVisible(false);
         if (option === 'Export') {
             await exportGroupExpenses(groupName, expenses, members);
+        } else if (option === 'ViewMembers') {
+            setMembersModalVisible(true);
         } else {
             navigation.navigate(option, { groupId, groupName });
         }
@@ -144,8 +149,11 @@ export default function GroupDetailsScreen({ route, navigation }) {
                 <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
                     <View style={styles.modalOverlay}>
                         <View style={[styles.menuContainer, { backgroundColor: colors.surface }]}>
+                            <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('ViewMembers')}>
+                                <Text style={[styles.menuText, { color: colors.textPrimary }]}>👥  Members ({members.length})</Text>
+                            </TouchableOpacity>
                             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('AddMember')}>
-                                <Text style={[styles.menuText, { color: colors.textPrimary }]}>👤  Add Member</Text>
+                                <Text style={[styles.menuText, { color: colors.textPrimary }]}>➕  Add Member</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('Balance')}>
                                 <Text style={[styles.menuText, { color: colors.textPrimary }]}>⚖️  Balances</Text>
@@ -161,6 +169,12 @@ export default function GroupDetailsScreen({ route, navigation }) {
                     </View>
                 </TouchableWithoutFeedback>
             </Modal>
+
+            <MembersListModal
+                visible={membersModalVisible}
+                onClose={() => setMembersModalVisible(false)}
+                members={members}
+            />
         </ScreenWrapper>
     );
 }

@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, signInAnonymously } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, signInAnonymously, deleteUser, updateProfile } from 'firebase/auth';
+import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { startSync } from '../services/SyncService';
 import { getDB } from '../database/db';
@@ -70,6 +70,11 @@ export const AuthProvider = ({ children }) => {
     const signup = async (email, password, fullName) => {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const createdAt = new Date();
+
+        // Update Auth Profile
+        await updateProfile(userCredential.user, {
+            displayName: fullName
+        });
         // Create user document in Firestore
         await setDoc(doc(db, 'users', userCredential.user.uid), {
             email: email,
@@ -94,8 +99,43 @@ export const AuthProvider = ({ children }) => {
         return signOut(auth);
     };
 
+    const deleteAccount = async () => {
+        if (user) {
+            // Delete from Firestore users collection
+            await deleteDoc(doc(db, 'users', user.uid));
+            // Delete from Authentication
+            await deleteUser(user);
+        }
+    };
+
+    const updateUserProfile = async (displayName, photoURL) => {
+        if (user) {
+            // 1. Update Auth Profile
+            await updateProfile(user, {
+                displayName: displayName
+                // photoURL: photoURL // Skip updating Auth photoURL as it's too long for Base64
+            });
+
+            // 2. Update Firestore
+            const userRef = doc(db, 'users', user.uid);
+            await updateDoc(userRef, {
+                displayName: displayName,
+                photoURL: photoURL
+            });
+
+            // 3. Update Local DB
+            localDB.runSync(
+                'UPDATE users SET displayName = ?, photoURL = ? WHERE id = ?',
+                [displayName, photoURL, user.uid]
+            );
+
+            // Force refresh user state to reflect changes immediately
+            setUser({ ...user, displayName, photoURL });
+        }
+    };
+
     return (
-        <AuthContext.Provider value={{ user, login, signup, guestLogin, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, signup, guestLogin, logout, deleteAccount, updateUserProfile, loading }}>
             {!loading && children}
         </AuthContext.Provider>
     );

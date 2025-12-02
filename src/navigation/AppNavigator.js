@@ -18,6 +18,7 @@ import ExpenseDetailsScreen from '../screens/ExpenseDetailsScreen';
 import AddMemberScreen from '../screens/AddMemberScreen';
 import BalanceScreen from '../screens/BalanceScreen';
 import ActivityFeedScreen from '../screens/ActivityFeedScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -56,6 +57,7 @@ export default function AppNavigator() {
                 {user ? (
                     <>
                         <Stack.Screen name="GroupList" component={GroupListScreen} options={{ title: 'My Groups' }} />
+                        <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'My Profile', headerShown: false }} />
                         <Stack.Screen name="CreateGroup" component={CreateGroupScreen} options={{ title: 'Create Group' }} />
                         <Stack.Screen name="GroupDetails" component={GroupDetailsScreen} options={{ title: 'Group Details' }} />
                         <Stack.Screen name="AddExpense" component={AddExpenseScreen} options={{ title: 'Add Expense' }} />

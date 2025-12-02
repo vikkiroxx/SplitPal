@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
-import { calculateBalances } from '../services/BalanceService';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, Switch } from 'react-native';
+import { calculateBalances, calculateSimplifiedDebts } from '../services/BalanceService';
 import { getGroupExpenses } from '../services/ExpenseService';
 import { getGroupMembers } from '../services/GroupService';
 import { useTheme } from '../context/ThemeContext';
@@ -10,6 +10,8 @@ import ScreenWrapper from '../components/ScreenWrapper';
 export default function BalanceScreen({ route }) {
     const { groupId, groupName } = route.params;
     const [balances, setBalances] = useState([]);
+    const [simplifiedDebts, setSimplifiedDebts] = useState([]);
+    const [isSimplified, setIsSimplified] = useState(false);
     const [loading, setLoading] = useState(true);
     const { colors } = useTheme();
 
@@ -23,6 +25,9 @@ export default function BalanceScreen({ route }) {
             const members = await getGroupMembers(groupId);
             const calculatedBalances = calculateBalances(expenses, members);
             setBalances(calculatedBalances);
+
+            const simplified = calculateSimplifiedDebts(calculatedBalances);
+            setSimplifiedDebts(simplified);
         } catch (error) {
             console.error("Error loading balances:", error);
         } finally {
@@ -30,9 +35,9 @@ export default function BalanceScreen({ route }) {
         }
     };
 
-    const renderItem = ({ item }) => {
+    const renderBalanceItem = ({ item }) => {
         const isPositive = item.amount > 0;
-        const isZero = Math.abs(item.amount) < 0.01; // Handle floating point errors
+        const isZero = Math.abs(item.amount) < 0.01;
 
         let statusText = "Settled up";
         let statusColor = colors.textSecondary;
@@ -64,6 +69,19 @@ export default function BalanceScreen({ route }) {
         );
     };
 
+    const renderSimplifiedItem = ({ item }) => (
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+            <View style={styles.simplifiedContainer}>
+                <Text style={[styles.simplifiedText, { color: colors.textPrimary }]}>
+                    <Text style={{ fontWeight: 'bold' }}>{item.from}</Text>
+                    <Text> pays </Text>
+                    <Text style={{ fontWeight: 'bold' }}>{item.to}</Text>
+                </Text>
+                <Text style={[styles.amount, { color: colors.primary }]}>₹{item.amount.toFixed(2)}</Text>
+            </View>
+        </View>
+    );
+
     if (loading) {
         return (
             <View style={styles.centered}>
@@ -75,12 +93,31 @@ export default function BalanceScreen({ route }) {
     return (
         <ScreenWrapper>
             <View style={styles.container}>
-                <Text style={[styles.header, { color: colors.primary }]}>Balances for {groupName}</Text>
+                <View style={styles.headerContainer}>
+                    <Text style={[styles.header, { color: colors.primary }]}>
+                        {isSimplified ? 'Simplified Debts' : 'Balances'}
+                    </Text>
+                    <View style={styles.toggleContainer}>
+                        <Text style={[styles.toggleLabel, { color: colors.textSecondary }]}>Simplify</Text>
+                        <Switch
+                            value={isSimplified}
+                            onValueChange={setIsSimplified}
+                            trackColor={{ false: "#767577", true: colors.primary }}
+                            thumbColor={isSimplified ? "#f4f3f4" : "#f4f3f4"}
+                        />
+                    </View>
+                </View>
+
                 <FlatList
-                    data={balances}
-                    keyExtractor={item => item.id}
-                    renderItem={renderItem}
+                    data={isSimplified ? simplifiedDebts : balances}
+                    keyExtractor={(item, index) => index.toString()}
+                    renderItem={isSimplified ? renderSimplifiedItem : renderBalanceItem}
                     contentContainerStyle={styles.list}
+                    ListEmptyComponent={
+                        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                            {isSimplified ? "No debts to simplify!" : "No balances yet."}
+                        </Text>
+                    }
                 />
             </View>
         </ScreenWrapper>
@@ -97,22 +134,31 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
+    headerContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
     header: {
-        fontSize: 20,
+        fontSize: 24,
         fontWeight: 'bold',
-        marginBottom: 16,
-        textAlign: 'center',
+    },
+    toggleContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    toggleLabel: {
+        marginRight: 8,
+        fontSize: 14,
     },
     list: {
         paddingBottom: 20,
     },
     card: {
         padding: 16,
-        borderRadius: 8,
+        borderRadius: 12,
         marginBottom: 12,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
         elevation: 2,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
@@ -125,16 +171,35 @@ const styles = StyleSheet.create({
     },
     email: {
         fontSize: 12,
+        marginTop: 2,
     },
     amountContainer: {
         alignItems: 'flex-end',
+        position: 'absolute',
+        right: 16,
+        top: 16,
     },
     status: {
         fontSize: 12,
         fontWeight: '600',
+        marginBottom: 4,
     },
     amount: {
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: 'bold',
     },
+    simplifiedContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    simplifiedText: {
+        fontSize: 16,
+        flex: 1,
+    },
+    emptyText: {
+        textAlign: 'center',
+        marginTop: 50,
+        fontSize: 16,
+    }
 });

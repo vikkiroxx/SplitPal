@@ -11,6 +11,7 @@ export const initDatabase = () => {
         id TEXT PRIMARY KEY NOT NULL,
         email TEXT,
         displayName TEXT,
+        photoURL TEXT,
         createdAt TEXT
       );
 
@@ -77,6 +78,14 @@ export const initDatabase = () => {
     try {
       db.execSync('ALTER TABLE users ADD COLUMN displayName TEXT;');
       console.log('Migrated users table: Added displayName column');
+    } catch (e) {
+      // Column likely exists, ignore error
+    }
+
+    // Migration for photoURL
+    try {
+      db.execSync('ALTER TABLE users ADD COLUMN photoURL TEXT;');
+      console.log('Migrated users table: Added photoURL column');
     } catch (e) {
       // Column likely exists, ignore error
     }

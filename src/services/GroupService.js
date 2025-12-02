@@ -35,6 +35,45 @@ export const createGroup = async (name, currentUserId) => {
     }
 };
 
+export const updateGroup = async (groupId, newName) => {
+    try {
+        // 1. Update Local DB
+        localDB.runSync('UPDATE groups SET name = ?, synced = 0 WHERE id = ?', [newName, groupId]);
+
+        // 2. Add to Sync Queue
+        localDB.runSync(
+            'INSERT INTO sync_queue (action, collection, docId, data, timestamp) VALUES (?, ?, ?, ?, ?)',
+            ['UPDATE', 'groups', groupId, JSON.stringify({ name: newName }), Date.now()]
+        );
+
+        return true;
+    } catch (error) {
+        console.error("Error updating group locally: ", error);
+        throw error;
+    }
+};
+
+export const deleteGroup = async (groupId) => {
+    try {
+        // 1. Delete from Local DB
+        localDB.runSync('DELETE FROM groups WHERE id = ?', [groupId]);
+        // Also delete related data? For now, let's just delete the group. 
+        // Ideally, we should cascade delete expenses/activities or handle them.
+        // The sync service might handle remote deletion if we queue it.
+
+        // 2. Add to Sync Queue
+        localDB.runSync(
+            'INSERT INTO sync_queue (action, collection, docId, data, timestamp) VALUES (?, ?, ?, ?, ?)',
+            ['DELETE', 'groups', groupId, JSON.stringify({}), Date.now()]
+        );
+
+        return true;
+    } catch (error) {
+        console.error("Error deleting group locally: ", error);
+        throw error;
+    }
+};
+
 export const getUserGroups = async (userId) => {
     try {
         // Read from Local DB
@@ -119,11 +158,13 @@ export const getGroupMembers = async (groupId) => {
 
         // If we have all users locally, return them
         if (localUsers.length === memberIds.length) {
-            return localUsers;
+            return localUsers.map(u => ({
+                ...u,
+                name: u.displayName || u.email
+            }));
         }
 
         // Otherwise, fetch missing from Firestore (fallback/hybrid approach)
-        // Ideally, we should sync users beforehand. For now, we fetch and cache.
         const missingIds = memberIds.filter(id => !localUsers.find(u => u.id === id));
         if (missingIds.length > 0) {
             const q = query(collection(db, 'users'), where('__name__', 'in', missingIds));
@@ -133,15 +174,21 @@ export const getGroupMembers = async (groupId) => {
             // Cache fetched users to local DB
             fetchedUsers.forEach(u => {
                 localDB.runSync(
-                    'INSERT OR REPLACE INTO users (id, email, createdAt) VALUES (?, ?, ?)',
-                    [u.id, u.email, u.createdAt?.toDate?.()?.toISOString() || new Date().toISOString()]
+                    'INSERT OR REPLACE INTO users (id, email, displayName, photoURL, createdAt) VALUES (?, ?, ?, ?, ?)',
+                    [u.id, u.email, u.displayName, u.photoURL, u.createdAt?.toDate?.()?.toISOString() || new Date().toISOString()]
                 );
             });
 
-            return [...localUsers, ...fetchedUsers];
+            return [...localUsers, ...fetchedUsers].map(u => ({
+                ...u,
+                name: u.displayName || u.email
+            }));
         }
 
-        return localUsers;
+        return localUsers.map(u => ({
+            ...u,
+            name: u.displayName || u.email
+        }));
     } catch (error) {
         console.error("Error fetching group members: ", error);
         throw error;
