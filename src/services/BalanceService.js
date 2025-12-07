@@ -59,7 +59,9 @@ export const calculateSimplifiedDebts = (balances) => {
         if (amount > 0) {
             transactions.push({
                 from: debtor.name,
+                fromId: debtor.id,
                 to: creditor.name,
+                toId: creditor.id,
                 amount: amount
             });
         }

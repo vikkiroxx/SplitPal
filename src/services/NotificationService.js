@@ -1,6 +1,7 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -22,6 +23,13 @@ export const registerForPushNotificationsAsync = async () => {
         });
     }
 
+    // Check if running in Expo Go on Android, where push notifications are not supported in SDK 53+
+    // We check for 'expo' ownership and Android platform
+    if (Platform.OS === 'android' && Constants.appOwnership === 'expo') {
+        console.log("Push notifications are not supported in Expo Go on Android (SDK 53+). Skipping registration.");
+        return null; // Gracefully return null so app doesn't crash or show error
+    }
+
     if (Device.isDevice) {
         const { status: existingStatus } = await Notifications.getPermissionsAsync();
         let finalStatus = existingStatus;
@@ -36,15 +44,11 @@ export const registerForPushNotificationsAsync = async () => {
 
         // Get the token that uniquely identifies this device
         try {
-            // In Expo Go, this might fail or return a token that only works for Expo Go (if supported)
-            // We remove the hardcoded projectId as it was causing 400 errors
             const tokenData = await Notifications.getExpoPushTokenAsync();
             token = tokenData.data;
             console.log("Push Token:", token);
         } catch (error) {
             console.log("Error fetching push token:", error);
-            // Gracefully handle the error - likely due to Expo Go limitations or missing config
-            // We don't want to crash the app
         }
     } else {
         console.log('Must use physical device for Push Notifications');

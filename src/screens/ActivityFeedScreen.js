@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
-import { getGroupActivities } from '../services/ActivityService';
+import { getGroupActivities, getAllActivities } from '../services/ActivityService';
 import { useTheme } from '../context/ThemeContext';
 
 import ScreenWrapper from '../components/ScreenWrapper';
 
 export default function ActivityFeedScreen({ route }) {
-    const { groupId, groupName } = route.params;
+    const { groupId, groupName } = route.params || {};
     const [activities, setActivities] = useState([]);
     const [loading, setLoading] = useState(true);
     const { colors } = useTheme();
@@ -17,7 +17,12 @@ export default function ActivityFeedScreen({ route }) {
 
     const loadActivities = async () => {
         try {
-            const data = await getGroupActivities(groupId);
+            let data = [];
+            if (groupId) {
+                data = await getGroupActivities(groupId);
+            } else {
+                data = await getAllActivities();
+            }
             setActivities(data);
         } catch (error) {
             console.error("Error loading activities:", error);
@@ -56,7 +61,7 @@ export default function ActivityFeedScreen({ route }) {
     return (
         <ScreenWrapper>
             <View style={styles.container}>
-                <Text style={[styles.header, { color: colors.primary }]}>Activity Feed for {groupName}</Text>
+                <Text style={[styles.header, { color: colors.primary }]}>{groupId ? `Activity Feed for ${groupName}` : 'Recent Activity'}</Text>
                 <FlatList
                     data={activities}
                     keyExtractor={item => item.id}

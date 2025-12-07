@@ -33,6 +33,7 @@ export const initDatabase = () => {
         payerId TEXT,
         splitType TEXT,
         splitDetails TEXT, -- JSON string
+        category TEXT, -- Added category column
         createdAt TEXT,
         synced INTEGER DEFAULT 0,
         FOREIGN KEY (groupId) REFERENCES groups (id)
@@ -66,11 +67,23 @@ export const initDatabase = () => {
         payerId TEXT,
         splitType TEXT,
         splitDetails TEXT, -- JSON string
+        category TEXT, -- Added category column
         frequency TEXT, -- 'DAILY', 'WEEKLY', 'MONTHLY'
         nextDueDate TEXT, -- ISO Date string
         createdAt TEXT,
         synced INTEGER DEFAULT 0,
         FOREIGN KEY (groupId) REFERENCES groups (id)
+      );
+
+      CREATE TABLE IF NOT EXISTS friends (
+        id TEXT PRIMARY KEY NOT NULL,
+        userId TEXT,
+        friendId TEXT,
+        status TEXT DEFAULT 'accepted',
+        createdAt TEXT,
+        synced INTEGER DEFAULT 0,
+        FOREIGN KEY (userId) REFERENCES users (id),
+        FOREIGN KEY (friendId) REFERENCES users (id)
       );
     `);
 
@@ -86,6 +99,30 @@ export const initDatabase = () => {
     try {
       db.execSync('ALTER TABLE users ADD COLUMN photoURL TEXT;');
       console.log('Migrated users table: Added photoURL column');
+    } catch (e) {
+      // Column likely exists, ignore error
+    }
+
+    // Migration for category in expenses
+    try {
+      db.execSync('ALTER TABLE expenses ADD COLUMN category TEXT;');
+      console.log('Migrated expenses table: Added category column');
+    } catch (e) {
+      // Column likely exists, ignore error
+    }
+
+    // Migration for category in recurring_expenses
+    try {
+      db.execSync('ALTER TABLE recurring_expenses ADD COLUMN category TEXT;');
+      console.log('Migrated recurring_expenses table: Added category column');
+    } catch (e) {
+      // Column likely exists, ignore error
+    }
+
+    // Migration for phoneNumber
+    try {
+      db.execSync('ALTER TABLE users ADD COLUMN phoneNumber TEXT;');
+      console.log('Migrated users table: Added phoneNumber column');
     } catch (e) {
       // Column likely exists, ignore error
     }

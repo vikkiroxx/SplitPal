@@ -7,8 +7,20 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import ScreenWrapper from '../components/ScreenWrapper';
 
+const CATEGORIES = [
+    { id: 'General', icon: '🧾' },
+    { id: 'Food', icon: '🍔' },
+    { id: 'Transport', icon: '🚕' },
+    { id: 'Shopping', icon: '🛍️' },
+    { id: 'Entertainment', icon: '🎬' },
+    { id: 'Rent', icon: '🏠' },
+    { id: 'Utilities', icon: '💡' },
+    { id: 'Travel', icon: '✈️' },
+    { id: 'Health', icon: '💊' },
+];
+
 export default function AddExpenseScreen({ route, navigation }) {
-    const { groupId, expenseToEdit } = route.params;
+    const { groupId, expenseToEdit, friend } = route.params || {}; // Support friend param
     const { user } = useAuth();
     const { colors } = useTheme();
     const [description, setDescription] = useState('');
@@ -17,6 +29,7 @@ export default function AddExpenseScreen({ route, navigation }) {
     const [members, setMembers] = useState([]);
     const [customSplits, setCustomSplits] = useState({});
     const [loading, setLoading] = useState(false);
+    const [selectedCategory, setSelectedCategory] = useState('General');
 
     // Recurring State
     const [isRecurring, setIsRecurring] = useState(false);
@@ -31,6 +44,7 @@ export default function AddExpenseScreen({ route, navigation }) {
             setDescription(expenseToEdit.description);
             setAmount(expenseToEdit.amount.toString());
             setSplitType(expenseToEdit.splitType);
+            setSelectedCategory(expenseToEdit.category || 'General');
 
             const details = typeof expenseToEdit.splitDetails === 'string'
                 ? JSON.parse(expenseToEdit.splitDetails)
@@ -49,7 +63,17 @@ export default function AddExpenseScreen({ route, navigation }) {
 
     const loadMembers = async () => {
         try {
-            const groupMembers = await getGroupMembers(groupId);
+            let groupMembers = [];
+            if (friend) {
+                // Direct expense with a friend
+                groupMembers = [
+                    { ...user, id: user.uid }, // Current user
+                    { ...friend, id: friend.friendId } // Friend
+                ];
+            } else if (groupId) {
+                groupMembers = await getGroupMembers(groupId);
+            }
+
             setMembers(groupMembers);
             // Initialize custom splits
             const initialSplits = {};
@@ -57,7 +81,7 @@ export default function AddExpenseScreen({ route, navigation }) {
             setCustomSplits(initialSplits);
         } catch (error) {
             console.error(error);
-            Alert.alert('Error', 'Failed to load group members');
+            Alert.alert('Error', 'Failed to load members');
         }
     };
 
@@ -101,6 +125,7 @@ export default function AddExpenseScreen({ route, navigation }) {
                 payerId: expenseToEdit ? expenseToEdit.payerId : user.uid, // Keep original payer if editing
                 splitType,
                 splitDetails: finalSplitDetails,
+                category: selectedCategory,
             };
 
             if (isRecurring && !expenseToEdit) {
@@ -152,6 +177,28 @@ export default function AddExpenseScreen({ route, navigation }) {
                     placeholderTextColor={colors.placeholder}
                     keyboardType="numeric"
                 />
+
+                <Text style={[styles.label, { color: colors.textPrimary }]}>Category</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesContainer}>
+                    {CATEGORIES.map(cat => (
+                        <TouchableOpacity
+                            key={cat.id}
+                            style={[
+                                styles.categoryChip,
+                                { borderColor: colors.border, backgroundColor: selectedCategory === cat.id ? colors.primary : colors.surface }
+                            ]}
+                            onPress={() => setSelectedCategory(cat.id)}
+                        >
+                            <Text style={{ fontSize: 18, marginRight: 5 }}>{cat.icon}</Text>
+                            <Text style={{
+                                color: selectedCategory === cat.id ? colors.white : colors.textPrimary,
+                                fontWeight: selectedCategory === cat.id ? 'bold' : 'normal'
+                            }}>
+                                {cat.id}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
 
                 <View style={styles.splitTypeContainer}>
                     <Text style={[styles.label, { color: colors.textPrimary }]}>Split Type: {splitType === 'equal' ? 'Equal' : 'Custom'}</Text>
@@ -206,7 +253,7 @@ export default function AddExpenseScreen({ route, navigation }) {
                         <Text style={[styles.subHeader, { color: colors.textSecondary }]}>Enter amounts for each member:</Text>
                         {members.map(member => (
                             <View key={member.id} style={styles.memberRow}>
-                                <Text style={[styles.memberName, { color: colors.textPrimary }]}>{member.email || 'Unknown'}</Text>
+                                <Text style={[styles.memberName, { color: colors.textPrimary }]}>{member.displayName || member.name || member.email || 'Unknown'}</Text>
                                 <TextInput
                                     style={[styles.splitInput, { backgroundColor: colors.inputBackground, borderColor: colors.border, color: colors.textPrimary }]}
                                     value={customSplits[member.id]}
@@ -244,6 +291,19 @@ const styles = StyleSheet.create({
         marginBottom: 20,
         borderRadius: 8,
         fontSize: 16,
+    },
+    categoriesContainer: {
+        flexDirection: 'row',
+        marginBottom: 20,
+    },
+    categoryChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        borderWidth: 1,
+        marginRight: 10,
     },
     splitTypeContainer: {
         flexDirection: 'row',

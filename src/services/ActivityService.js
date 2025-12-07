@@ -36,3 +36,13 @@ export const getGroupActivities = async (groupId) => {
         return [];
     }
 };
+
+export const getAllActivities = async () => {
+    try {
+        const activities = localDB.getAllSync('SELECT * FROM activities ORDER BY createdAt DESC');
+        return activities;
+    } catch (error) {
+        console.error("Error fetching all activities locally: ", error);
+        return [];
+    }
+};

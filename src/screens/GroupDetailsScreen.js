@@ -94,20 +94,36 @@ export default function GroupDetailsScreen({ route, navigation }) {
         );
     };
 
-    const renderExpense = ({ item }) => (
-        <TouchableOpacity
-            style={[styles.expenseItem, { backgroundColor: colors.surface, borderColor: colors.secondary }]}
-            onPress={() => navigation.navigate('ExpenseDetails', { expense: item })}
-            onLongPress={() => handleLongPress(item)}
-            delayLongPress={500}
-        >
-            <View style={styles.expenseLeft}>
-                <Text style={[styles.expenseDesc, { color: colors.textPrimary }]}>{item.description}</Text>
-                <Text style={[styles.expenseDate, { color: colors.textSecondary }]}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-            </View>
-            <Text style={[styles.expenseAmount, { color: colors.primary }]}>₹{item.amount.toFixed(2)}</Text>
-        </TouchableOpacity>
-    );
+    const renderExpense = ({ item }) => {
+        const isSettlement = item.description === 'Settlement';
+        const itemStyle = [
+            styles.expenseItem,
+            {
+                backgroundColor: colors.surface,
+                borderColor: isSettlement ? '#4CAF50' : colors.secondary,
+                borderWidth: isSettlement ? 2 : 1
+            }
+        ];
+
+        return (
+            <TouchableOpacity
+                style={itemStyle}
+                onPress={() => navigation.navigate('ExpenseDetails', { expense: item })}
+                onLongPress={() => handleLongPress(item)}
+                delayLongPress={500}
+            >
+                <View style={styles.expenseLeft}>
+                    <Text style={[styles.expenseDesc, { color: colors.textPrimary }]}>
+                        {isSettlement ? '✅ Settlement' : item.description}
+                    </Text>
+                    <Text style={[styles.expenseDate, { color: colors.textSecondary }]}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                </View>
+                <Text style={[styles.expenseAmount, { color: isSettlement ? '#2E7D32' : colors.primary }]}>
+                    ₹{item.amount.toFixed(2)}
+                </Text>
+            </TouchableOpacity>
+        );
+    };
 
     const handleMenuOption = async (option) => {
         setMenuVisible(false);
@@ -160,6 +176,9 @@ export default function GroupDetailsScreen({ route, navigation }) {
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('ActivityFeed')}>
                                 <Text style={[styles.menuText, { color: colors.textPrimary }]}>📊  Activity Feed</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('Analytics')}>
+                                <Text style={[styles.menuText, { color: colors.textPrimary }]}>🥧  Analytics</Text>
                             </TouchableOpacity>
                             <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 5 }} />
                             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuOption('Export')}>

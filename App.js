@@ -6,6 +6,8 @@ import { initDatabase } from './src/database/db';
 
 import { ThemeProvider } from './src/context/ThemeContext';
 
+import ChangelogModal from './src/components/ChangelogModal';
+
 export default function App() {
   useEffect(() => {
     initDatabase();
@@ -16,6 +18,7 @@ export default function App() {
       <AuthProvider>
         <ThemeProvider>
           <AppNavigator />
+          <ChangelogModal />
         </ThemeProvider>
       </AuthProvider>
     </SafeAreaProvider>

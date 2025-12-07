@@ -26,21 +26,43 @@ export const AuthProvider = ({ children }) => {
                     const email = user.email || 'Guest';
                     const displayName = user.displayName || null;
 
+
+                    // 1. Fetch latest user details from Local DB to ensure we have phoneNumber/photoURL
+                    const localUser = localDB.getFirstSync('SELECT * FROM users WHERE id = ?', [user.uid]);
+
+                    // 2. Insert or Update if missing (or just update last seen)
+                    // We prioritize what's in local DB if it exists, otherwise use Auth provider data
+                    const finalEmail = localUser?.email || email;
+                    const finalDisplayName = localUser?.displayName || displayName;
+                    const finalPhotoURL = localUser?.photoURL || user.photoURL;
+                    const finalPhoneNumber = localUser?.phoneNumber || user.phoneNumber;
+
+                    // If we didn't have a local user, or we want to ensure it's up to date with basic auth info
                     localDB.runSync(
-                        'INSERT OR REPLACE INTO users (id, email, displayName, createdAt) VALUES (?, ?, ?, ?)',
-                        [user.uid, email, displayName, new Date().toISOString()]
+                        'INSERT OR REPLACE INTO users (id, email, displayName, photoURL, phoneNumber, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+                        [user.uid, finalEmail, finalDisplayName, finalPhotoURL, finalPhoneNumber, localUser?.createdAt || new Date().toISOString()]
                     );
 
-                    // Register for Push Notifications
+                    // 3. Register for Push Notifications
                     const token = await registerForPushNotificationsAsync();
                     if (token) {
-                        // Update user document in Firestore with the token
-                        // We use updateDoc (or setDoc with merge) to avoid overwriting other fields
                         const userRef = doc(db, 'users', user.uid);
-                        // We need to check if doc exists first or use setDoc with merge: true
                         await setDoc(userRef, { pushToken: token }, { merge: true });
                         console.log("Push Token saved to Firestore:", token);
                     }
+
+                    // 4. Merge local data into the User object for the app state
+                    // This ensures the UI sees the stored phone number immediately
+                    const mergedUser = {
+                        ...user,
+                        displayName: finalDisplayName,
+                        photoURL: finalPhotoURL,
+                        phoneNumber: finalPhoneNumber,
+                        email: finalEmail
+                    };
+                    setUser(mergedUser);
+                    setLoading(false);
+                    return; // Return early because we set user manually
 
                 } catch (e) {
                     console.error("Error handling auth state change:", e);
@@ -104,14 +126,16 @@ export const AuthProvider = ({ children }) => {
             // Delete from Firestore users collection
             await deleteDoc(doc(db, 'users', user.uid));
             // Delete from Authentication
-            await deleteUser(user);
+            if (auth.currentUser) {
+                await deleteUser(auth.currentUser);
+            }
         }
     };
 
-    const updateUserProfile = async (displayName, photoURL) => {
-        if (user) {
-            // 1. Update Auth Profile
-            await updateProfile(user, {
+    const updateUserProfile = async (displayName, photoURL, phoneNumber) => {
+        if (user && auth.currentUser) {
+            // 1. Update Auth Profile (Phone number is not directly updatable in Auth profile this way usually, but we store in Firestore)
+            await updateProfile(auth.currentUser, {
                 displayName: displayName
                 // photoURL: photoURL // Skip updating Auth photoURL as it's too long for Base64
             });
@@ -120,17 +144,18 @@ export const AuthProvider = ({ children }) => {
             const userRef = doc(db, 'users', user.uid);
             await updateDoc(userRef, {
                 displayName: displayName,
-                photoURL: photoURL
+                photoURL: photoURL,
+                phoneNumber: phoneNumber
             });
 
             // 3. Update Local DB
             localDB.runSync(
-                'UPDATE users SET displayName = ?, photoURL = ? WHERE id = ?',
-                [displayName, photoURL, user.uid]
+                'UPDATE users SET displayName = ?, photoURL = ?, phoneNumber = ? WHERE id = ?',
+                [displayName, photoURL, phoneNumber, user.uid]
             );
 
             // Force refresh user state to reflect changes immediately
-            setUser({ ...user, displayName, photoURL });
+            setUser({ ...user, displayName, photoURL, phoneNumber });
         }
     };
 

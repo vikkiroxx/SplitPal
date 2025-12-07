@@ -16,10 +16,13 @@ export default function ProfileScreen({ navigation }) {
     const [loading, setLoading] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
 
+    const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
+
     useEffect(() => {
         if (user) {
             setName(user.displayName || '');
             setPhotoURL(user.photoURL || null);
+            setPhoneNumber(user.phoneNumber || '');
         }
     }, [user]);
 
@@ -59,7 +62,7 @@ export default function ProfileScreen({ navigation }) {
                 finalPhotoURL = `data:image/jpeg;base64,${base64}`;
             }
 
-            await updateUserProfile(name, finalPhotoURL);
+            await updateUserProfile(name, finalPhotoURL, phoneNumber);
             setIsEditing(false);
             Alert.alert("Success", "Profile updated successfully!");
         } catch (error) {
@@ -98,7 +101,7 @@ export default function ProfileScreen({ navigation }) {
     return (
         <ScreenWrapper>
             <View style={styles.container}>
-                {/* ... existing header ... */}
+                {/* ... (Header remains same) */}
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                         <Text style={[styles.backText, { color: colors.primary }]}>← Back</Text>
@@ -114,7 +117,7 @@ export default function ProfileScreen({ navigation }) {
                 </View>
 
                 <View style={styles.content}>
-                    {/* ... existing avatar and form ... */}
+                    {/* ... (Avatar remains same) */}
                     <TouchableOpacity onPress={isEditing ? pickImage : null} style={styles.avatarContainer}>
                         {photoURL ? (
                             <Image source={{ uri: photoURL }} style={styles.avatar} />
@@ -146,10 +149,25 @@ export default function ProfileScreen({ navigation }) {
                             <Text style={[styles.value, { color: colors.textPrimary }]}>{name || 'Not set'}</Text>
                         )}
 
+                        <Text style={[styles.label, { color: colors.textSecondary, marginTop: 20 }]}>Phone Number</Text>
+                        {isEditing ? (
+                            <TextInput
+                                style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+                                value={phoneNumber}
+                                onChangeText={setPhoneNumber}
+                                placeholder="+91 9876543210"
+                                placeholderTextColor={colors.textSecondary}
+                                keyboardType="phone-pad"
+                            />
+                        ) : (
+                            <Text style={[styles.value, { color: colors.textPrimary }]}>{phoneNumber || 'Not set'}</Text>
+                        )}
+
                         <Text style={[styles.label, { color: colors.textSecondary, marginTop: 20 }]}>Email</Text>
                         <Text style={[styles.value, { color: colors.textPrimary }]}>{user?.email}</Text>
                     </View>
                 </View>
+
 
                 {/* Delete Account Button - Bottom Left */}
                 <TouchableOpacity
